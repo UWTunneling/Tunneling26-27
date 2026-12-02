@@ -29,8 +29,11 @@ SENSOR_IDS = (
 IO_TIMEOUT_S = 10.0
 IO_TIMEOUT_POLL_S = 0.5
 CRITICAL_SENSORS = (
-    "temp_1", "temp_2", "temp_3",
+    "temp_1", "temp_2", "temp_3", "temp_4",
+    "cooling_temp",
+    "soil_treatment_pressure_2",
     "rpm",
+    "hpu_pressure_inlet",
 )
 
 def _sensor_key(msg_type: str, sensor_id: int) -> str | None:
@@ -89,8 +92,7 @@ class OperatorBackend:
         self._stop_timers = False
 
         self._io_lock = threading.Lock()
-        self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS}
-        self._io_armed_at = None
+        {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
         self._io_tripped = None
         self._io_generation = 0
 
@@ -264,7 +266,7 @@ class OperatorBackend:
         with self._io_lock:
             self._io_generation += 1
             self._io_armed_at = time.monotonic()
-            self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS}
+            {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
             self._io_tripped = None
 
     def io_stale_sensors(self):
@@ -303,11 +305,6 @@ class OperatorBackend:
 
         self.software_stop()
 
-        reason = f"IO timeout: {sid}"
-        self.current_mcu_state = "stop"
-        self.current_reason = reason
-        self.on_state_change("stop", reason)
-
     # ------------------------------------------------------------
     # Commands
     # ------------------------------------------------------------
@@ -323,9 +320,8 @@ class OperatorBackend:
                     + ", ".join(stale)
                 )
                 return
-            with self._io_lock:
-                self._io_tripped = None
-            self.on_log("IO timeout interlock cleared — all Critical sensors reporting.") 
+            self.on_log("Start blocked — IO timeout interlock active. Operator must clear interlock.")
+            return
             
         try:
             self.sock.sendall(protocol.encode_running())
