@@ -349,8 +349,11 @@ class MockApp:
                 protocol.encode_temperature(3, snap["temp_3"]),
                 protocol.encode_temperature(4, snap["temp_4"]),
                 protocol.encode_gas(1, snap["gas_1"]),
-                protocol.encode_muck_pressure(1, snap["muck_pressure_1"]),
-                protocol.encode_muck_pressure(2, snap["muck_pressure_2"]),
+                # Muck pressure can be negative: send as signed 16-bit (two's complement).
+                # This lets negative muck pressure values show up on the operator GUI
+                # (protocol.encode_muck_pressure would clamp them to 0).
+                protocol.build_sensor(protocol.MSG_MUCK_PRESSURE, 1, round(snap["muck_pressure_1"] * 100) & 0xFFFF),
+                protocol.build_sensor(protocol.MSG_MUCK_PRESSURE, 2, round(snap["muck_pressure_2"] * 100) & 0xFFFF),
                 protocol.encode_cooling_temp(1, snap["cooling_temp_1"]),
                 protocol.encode_soil_pressure(2, snap["soil_pressure_2"]),
                 protocol.encode_current(1, snap["current_1"]),

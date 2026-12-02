@@ -59,9 +59,9 @@ THRESHOLDS: dict[str, tuple[float, float]] = {
     "temp_3":          (0.0,   100.0),
     "temp_4":          (0.0,   100.0),
     "gas_1":           (-_INF,  25.0),
-    "muck_pressure_1": (-_INF,  _INF),   # TBD
-    "muck_pressure_2": (-_INF,  _INF),   # TBD
-    "cooling_temp_1":  (-_INF,  _INF),   # TBD
+    "muck_pressure_1": (-0.5,    6.0),
+    "muck_pressure_2": (-0.5,    6.0),
+    "cooling_temp_1":  (0.0,   104.0),
     "soil_pressure_2": (15.0,   50.0),
     "current_1":       (0.0,    55.0),
     "current_2":       (0.0,    55.0),

@@ -95,11 +95,11 @@ DEFAULT_CONFIGS: dict[str, SensorConfig] = {
     "temp_4":          _cfg(5.0,    80.0,  step_size=0.04, noise_frac=0.010),
     # Gas MQ-2 (% LEL): high warn 10
     "gas_1":           _cfg(0.0,    10.0,  step_size=0.05, noise_frac=0.010),
-    # Muck pressure 1-2 (PSI): thresholds TBD — placeholder range
-    "muck_pressure_1": _cfg(0.0,   100.0,  step_size=0.05, noise_frac=0.010),
-    "muck_pressure_2": _cfg(0.0,   100.0,  step_size=0.05, noise_frac=0.010),
-    # Cooling temp (°F): thresholds TBD — placeholder range
-    "cooling_temp_1":  _cfg(40.0,  100.0,  step_size=0.04, noise_frac=0.010),
+    # Muck pressure 1-2 (PSI): warn 0.5 / 4
+    "muck_pressure_1": _cfg(0.5,     4.0,  step_size=0.05, noise_frac=0.010),
+    "muck_pressure_2": _cfg(0.5,     4.0,  step_size=0.05, noise_frac=0.010),
+    # Cooling temp (°F): warn 50 / 95
+    "cooling_temp_1":  _cfg(50.0,   95.0,  step_size=0.04, noise_frac=0.010),
     # Soil treatment pressure 2 (PSI): warn 20 / 35
     "soil_pressure_2": _cfg(20.0,   35.0,  step_size=0.05, noise_frac=0.010),
     # Current 1-2 (A): warn 2 / 38
