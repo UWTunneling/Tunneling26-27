@@ -197,9 +197,9 @@ class OperatorBackend:
 
         # Muck pressure is sent as signed 16-bit (two's complement), scale 0.01.
         # Converting it back here lets negative muck pressure values show up on the GUI.
-        if msg.get("type") == "muck_pressure" and msg["value"] >= 327.68:
-            msg["value"] -= 655.36
         value = msg["value"]
+        if msg.get("type") == "muck_pressure" and value >= 327.68:
+            value -= 655.36
         self.sensor_state[sid] = value
 
         self.on_sensor_update(sid, value)
