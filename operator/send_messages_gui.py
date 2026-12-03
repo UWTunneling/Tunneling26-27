@@ -39,10 +39,10 @@ IO_TIMEOUT_S = 10.0
 IO_TIMEOUT_POLL_S = 0.5
 CRITICAL_SENSORS = (
     "temp_1", "temp_2", "temp_3", "temp_4",
-    "cooling_temp",
-    "soil_treatment_pressure_2",
+    "cooling_temp_1",
+    "soil_pressure_2",
     "rpm",
-    "hpu_pressure_inlet",
+    "hpu_pressure_1",
 )
 
 def _sensor_key(msg_type: str, sensor_id: int) -> str | None:
@@ -103,7 +103,7 @@ class OperatorBackend:
         self._stop_timers = False
 
         self._io_lock = threading.Lock()
-        {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+        self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
         self._io_tripped = None
         self._io_generation = 0
 
@@ -281,7 +281,7 @@ class OperatorBackend:
         with self._io_lock:
             self._io_generation += 1
             self._io_armed_at = time.monotonic()
-            {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+            self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
             self._io_tripped = None
 
     def io_stale_sensors(self):
