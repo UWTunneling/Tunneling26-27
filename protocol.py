@@ -449,7 +449,8 @@ def encode_gas(sensor_id: int, percent_lel: float) -> bytes:
 
 def encode_muck_pressure(sensor_id: int, psi: float) -> bytes:
     """Encode a muck pressure in PSI as a protocol frame (resolution 0.01 PSI)."""
-    return build_sensor(MSG_MUCK_PRESSURE, sensor_id, round(psi * 100))
+    # return build_sensor(MSG_MUCK_PRESSURE, sensor_id, round(psi * 100))
+    return build_sensor(MSG_MUCK_PRESSURE, sensor_id, round(psi * 100) & 0xFFFF)
 
 
 def encode_soil_pressure(sensor_id: int, psi: float) -> bytes:

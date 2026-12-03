@@ -215,7 +215,11 @@ class OperatorBackend:
         if sid is None:
             return
 
+        # Muck pressure is sent as signed 16-bit (two's complement), scale 0.01.
+        # Converting it back here lets negative muck pressure values show up on the GUI.
         value = msg["value"]
+        if msg.get("type") == "muck_pressure" and value >= 327.68:
+            value -= 655.36
         self.sensor_state[sid] = value
 
         if sid in self._io_last_rx:
@@ -471,28 +475,28 @@ class OperatorWindow(QMainWindow):
         self.gas_meter.setValue(5)
         layout.addWidget(self.gas_meter)
 
-        ##Muck Pressure 1 (PSI) Meter  (alarm/warn thresholds TBD)
-        self.muck_pressure1_meter = RectangularMeter(None, "Muck Pressure 1 (PSI)", min_value=0, max_value=100)
+        ##Muck Pressure 1 (PSI) Meter
+        self.muck_pressure1_meter = RectangularMeter(None, "Muck Pressure 1 (PSI)", min_value=-1, max_value=8, low_alarm=-0.5, high_alarm=6, low_warn=0.5, high_warn=4)
         layout = self.ui.MuckPressure1.layout()
         if layout is None:
             layout = QHBoxLayout(self.ui.MuckPressure1)
             self.ui.MuckPressure1.setLayout(layout)
         self.muck_pressure1_meter.setMinimumSize(180, 60)
-        self.muck_pressure1_meter.setValue(50)
+        self.muck_pressure1_meter.setValue(2)
         layout.addWidget(self.muck_pressure1_meter)
 
-        ##Muck Pressure 2 (PSI) Meter  (alarm/warn thresholds TBD)
-        self.muck_pressure2_meter = RectangularMeter(None, "Muck Pressure 2 (PSI)", min_value=0, max_value=100)
+        ##Muck Pressure 2 (PSI) Meter
+        self.muck_pressure2_meter = RectangularMeter(None, "Muck Pressure 2 (PSI)", min_value=-1, max_value=8, low_alarm=-0.5, high_alarm=6, low_warn=0.5, high_warn=4)
         layout = self.ui.MuckPressure2.layout()
         if layout is None:
             layout = QHBoxLayout(self.ui.MuckPressure2)
             self.ui.MuckPressure2.setLayout(layout)
         self.muck_pressure2_meter.setMinimumSize(180, 60)
-        self.muck_pressure2_meter.setValue(50)
+        self.muck_pressure2_meter.setValue(2)
         layout.addWidget(self.muck_pressure2_meter)
 
-        ##Cooling Temp (°F) Meter  (alarm/warn thresholds TBD)
-        self.cooling_temp_meter = RectangularMeter(None, "Cooling Temp (°F)", min_value=30, max_value=110)
+        ##Cooling Temp (°F) Meter
+        self.cooling_temp_meter = RectangularMeter(None, "Cooling Temp (°F)", min_value=-10, max_value=115, low_alarm=0, high_alarm=104, low_warn=50, high_warn=95)
         layout = self.ui.CoolingTemp.layout()
         if layout is None:
             layout = QHBoxLayout(self.ui.CoolingTemp)
@@ -707,7 +711,7 @@ class RectangularMeter(QWidget):
         fill_width = ratio * w
 
         # checks if value is within working range
-        # Pick the fill color: red at/past an alarm limit, yellow at/past a warning
+        # Fill color: red at/past an alarm limit, yellow at/past a warning, green otherwise
         if self.low_alarm is not None and self.value <= self.low_alarm:
             meterColor = QColor(255, 0, 0)
         elif self.high_alarm is not None and self.value >= self.high_alarm:
