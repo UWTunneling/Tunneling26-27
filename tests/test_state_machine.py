@@ -180,6 +180,68 @@ class TestFaultInjection(unittest.TestCase):
         self.assertEqual(mcu.get_state(), STATE_STOP)
         self.assertEqual(mcu.get_reason(), "software_stop")
         self.assertFalse(mcu.is_estop_latched())
+    
+#Power Tests
+
+    def test_mcu_power_loss(self):
+        mcu = make_mcu()
+        
+        self.arm_mcu(mcu)
+        self.assertEqual(mcu.get_state(),STATE_RUNNING)
+
+        mcu = None
+
+        mcu2 = make_mcu()
+
+        self.assertEqual(mcu2.get_state(),STATE_STOP)
+        self.assertEqual(mcu2.get_reason(), "bootup")
+        self.assertFalse(mcu2.is_estop_latched())
+
+        self.assertFalse(mcu2.software_start())
+        self.assertEqual(mcu2.get_state(), STATE_STOP)
+
+        # checks re-arming
+        self.assertTrue(mcu2.hardware_start())
+        self.assertEqual(mcu2.get_state(), STATE_READY)
+        self.assertEqual(mcu2.get_reason(), "ready")
+
+        self.assertTrue(mcu2.software_start())
+        self.assertEqual(mcu2.get_state(), STATE_RUNNING)
+        self.assertEqual(mcu2.get_reason(), "running")
+
+    def test_power_loss_while_estop_latched(self):
+        mcu = make_mcu()
+
+        self.arm_mcu(mcu)
+        self.assertEqual(mcu.get_state(), STATE_RUNNING)
+
+        # E-stop engaged before power loss
+        self.assertTrue(mcu.latch_estop())
+        self.assertEqual(mcu.get_state(), STATE_STOP)
+        self.assertTrue(mcu.is_estop_latched())
+
+        # power loss
+        mcu = None
+
+        # reboot
+        mcu2 = make_mcu()
+
+        # latch does not survive power loss
+        self.assertEqual(mcu2.get_state(), STATE_STOP)
+        self.assertEqual(mcu2.get_reason(), "bootup")
+        self.assertFalse(mcu2.is_estop_latched())
+
+        # still needs both inputs to resume
+        self.assertFalse(mcu2.software_start())
+        self.assertEqual(mcu2.get_state(), STATE_STOP)
+
+        self.assertTrue(mcu2.hardware_start())
+        self.assertEqual(mcu2.get_state(), STATE_READY)
+        self.assertEqual(mcu2.get_reason(), "ready")
+
+        self.assertTrue(mcu2.software_start())
+        self.assertEqual(mcu2.get_state(), STATE_RUNNING)
+        self.assertEqual(mcu2.get_reason(), "running")
 
 
 if __name__ == "__main__":
