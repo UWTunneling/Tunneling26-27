@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -101,19 +102,28 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         self.machine.close()
         gui.IO_TIMEOUT_S = self.real_timeout
 
-    # Mock machine sends one reading from every critical sensor.
-    def send_critical_readings(self):
+    # Mock machine sends a normal reading from every critical sensor.
+    # Use rpm=False to skip RPM, as if the RPM sensor is broken.
+    def send_critical_readings(self, rpm=True):
         for i in (1, 2, 3, 4):
             self.machine.send(protocol.encode_temperature(i, 25.0))
-        self.machine.send(protocol.encode_rpm(1, 100.0))
+        self.machine.send(protocol.encode_cooling_temp(1, 75.0))
+        self.machine.send(protocol.encode_soil_pressure(2, 25.0))
+        self.machine.send(protocol.encode_hpu_pressure(1, 7.0))
+        if rpm:
+            self.machine.send(protocol.encode_rpm(1, 100.0))
 
     # Test 1: Checks that the operator sends Stop when a critical sensor
     # (RPM) stops working while the others keep working.
     def test_broken_sensor_sends_stop(self):
-        for _ in range(6):
-            for i in (1, 2, 3, 4):
-                self.machine.send(protocol.encode_temperature(i, 25.0))
-            time.sleep(0.5)
+        for _ in range(4):
+            self.send_critical_readings()
+            time.sleep(0.25)
+        self.assertFalse(self.machine.got(protocol.encode_software_stop()))
+
+        for _ in range(8):
+            self.send_critical_readings(rpm=False)
+            time.sleep(0.25)
 
         self.assertTrue(self.machine.got(protocol.encode_software_stop()))
 
@@ -123,18 +133,36 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         time.sleep(2)
         self.assertTrue(self.machine.got(protocol.encode_software_stop()))
 
-    # Test 3: Checks that the operator does NOT send Stop when every
-    # critical sensor is working (no false alarm).
+    # Test 3: Checks that the operator only sends Stop once a sensor has
+    # been broken for more than 10 seconds, not at exactly 10 seconds.
+    def test_no_stop_at_exactly_timeout(self):
+        gui.IO_TIMEOUT_S = 10.0
+        start = float(int(time.monotonic()))
+        with self.operator._io_lock:
+            self.operator._io_armed_at = start
+            for sid in self.operator._io_last_rx:
+                self.operator._io_last_rx[sid] = start
+
+        with mock.patch.object(gui.time, "monotonic", return_value=start + 10.0):
+            time.sleep(1)
+        self.assertFalse(self.machine.got(protocol.encode_software_stop()))
+
+        with mock.patch.object(gui.time, "monotonic", return_value=start + 10.01):
+            time.sleep(1)
+        self.assertTrue(self.machine.got(protocol.encode_software_stop()))
+
+    # Test 4: Checks that the operator does NOT send Stop when every
+    # critical sensor is working, no false alarm.
     def test_no_stop_when_sensors_working(self):
         for _ in range(6):
             self.send_critical_readings()
-            self.machine.send(protocol.encode_gas(1, 5.0))
+            self.machine.send(protocol.encode_muck_pressure(1, -5.0))
             time.sleep(0.5)
 
         self.assertIsNotNone(self.operator.sock)
         self.assertFalse(self.machine.got(protocol.encode_software_stop()))
 
-    # Test 4: Checks that after a Stop, pressing Start does nothing
+    # Test 5: Checks that after a Stop, pressing Start does nothing
     # while the sensor is still broken.
     def test_start_blocked_after_stop(self):
         time.sleep(2)
@@ -144,7 +172,7 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         time.sleep(0.3)
         self.assertFalse(self.machine.got(protocol.encode_running()))
 
-    # Test 5: Checks that Start is still blocked even after the broken
+    # Test 6: Checks that Start is still blocked even after the broken
     # sensor starts working again.
     def test_start_blocked_after_sensor_returns(self):
         time.sleep(2)
@@ -158,7 +186,7 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         time.sleep(0.3)
         self.assertFalse(self.machine.got(protocol.encode_running()))
 
-    # Test 6: Checks that disconnecting and reconnecting resets the
+    # Test 7: Checks that disconnecting and reconnecting resets the
     # interlock, so Start works again.
     def test_reconnect_resets_interlock(self):
         time.sleep(2)
@@ -175,10 +203,10 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         time.sleep(0.3)
         self.assertTrue(self.machine.got(protocol.encode_running()))
 
-    # Test 7: Checks that the operator doesn't send Stop when a sensor
-    # is not critical (like gas) and breaks.
+    # Test 8: Checks that the operator doesn't send Stop when a sensor
+    # is not critical and breaks.
     def test_non_critical_sensor_broken_no_stop(self):
-        self.machine.send(protocol.encode_gas(1, 5.0))
+        self.machine.send(protocol.encode_muck_pressure(1, -5.0))
         for _ in range(6):
             self.send_critical_readings()
             time.sleep(0.5)
