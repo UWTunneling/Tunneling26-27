@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QWidget
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtGui import QPainter, QColor, QPen, QFont
 from PySide6.QtCore import Qt, QRectF, QFile, QPointF, Signal   # <-- added Signal
-from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout
+from PySide6.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton
 
 # Allow importing protocol.py from the project root regardless of cwd.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,6 +35,8 @@ CRITICAL_SENSORS = (
     "rpm",
     "hpu_pressure_inlet",
 )
+
+ESTOP_STATE_WORDS = ("estop", "e-stop", "e_stop", "emergency")
 
 def _sensor_key(msg_type: str, sensor_id: int) -> str | None:
     if msg_type == "temperature":
@@ -92,9 +94,12 @@ class OperatorBackend:
         self._stop_timers = False
 
         self._io_lock = threading.Lock()
-        {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+        self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+        self._io_armed_at = None
         self._io_tripped = None
         self._io_generation = 0
+
+        self._restart_locked = False
 
     # ------------------------------------------------------------
     # Connection
@@ -194,7 +199,16 @@ class OperatorBackend:
         self.current_mcu_state = state
         self.current_reason = reason
 
+        if self._is_estop_state(state) and not self._restart_locked:
+            self._restart_locked = True
+            self.on_log("E-STOP — restart locked. Reset the physical E-stop, then press E-stop Unlatch.")
+
         self.on_state_change(state, reason)
+
+    @staticmethod
+    def _is_estop_state(state):
+            s = str(state).lower()
+            return any(w in s for w in ESTOP_STATE_WORDS)
 
     def _apply_sensor_update(self, msg):
         if "sensor_id" not in msg or "value" not in msg:
@@ -246,6 +260,7 @@ class OperatorBackend:
             time.sleep(1)
 
     def _fault_stop(self, reason):
+        self._restart_locked = True
         self.current_mcu_state = "stop"
         self.current_reason = reason
         self.on_state_change("stop", reason)
@@ -266,8 +281,7 @@ class OperatorBackend:
         with self._io_lock:
             self._io_generation += 1
             self._io_armed_at = time.monotonic()
-            {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
-            self._io_tripped = None
+            self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
 
     def io_stale_sensors(self):
         """Return {sensor_id: age_s} for Critical sensors past IO_TIMEOUT_S.
@@ -303,7 +317,36 @@ class OperatorBackend:
         extra = f" (also stale: {', '.join(others)})" if others else ""
         self.on_log(f"IO TIMEOUT INTERLOCK: {sid} — {age_txt}{extra} — stopping.")
 
+        self._restart_locked = True
         self.software_stop()
+
+    def clear_io_interlock(self):
+        if self._io_tripped is None:
+            self.on_log("IO timeout interlock is not active.")
+            return
+        stale = self.io_stale_sensors()
+        if stale:
+            self.on_log(
+                "Cannot clear IO timeout interlock — still stale: "
+                + ", ".join(stale)
+            )
+            return
+        with self._io_lock:
+            self._io_tripped = None
+        self.on_log("IO timeout interlock cleared by operator. Press E-stop Unlatch to confirm safe restart.")
+ 
+    def estop_unlatch(self):
+        if not self._restart_locked:
+            self.on_log("No interlock to unlatch.")
+            return
+        if self._io_tripped is not None:
+            self.on_log("Cannot unlatch — IO timeout interlock still active. Press Clear Interlock first.")
+            return
+        if self._is_estop_state(self.current_mcu_state):
+            self.on_log("Cannot unlatch — MCU still reports E-stop. Reset the physical E-stop first.")
+            return
+        self._restart_locked = False
+        self.on_log("Restart unlatched by operator — machine confirmed safe to restart.")
 
     # ------------------------------------------------------------
     # Commands
@@ -320,9 +363,13 @@ class OperatorBackend:
                     + ", ".join(stale)
                 )
                 return
-            self.on_log("Start blocked — IO timeout interlock active. Operator must clear interlock.")
+            self.on_log("Start blocked — IO timeout interlock active. Press Clear Interlock.")
             return
-            
+
+        if self._restart_locked:
+            self.on_log("Start blocked — press E-stop Unlatch to confirm the machine is safe to restart.")
+            return
+        
         try:
             self.sock.sendall(protocol.encode_running())
             self.on_log("Sent: Software Start")
@@ -402,6 +449,14 @@ class OperatorWindow(QMainWindow):
 
         self.ui.SoftwareStop.clicked.connect(
             lambda: self.backend.software_stop()
+        )
+ 
+        self._ui_button("ClearInterlock", "Clear Interlock").clicked.connect(
+            lambda: self.backend.clear_io_interlock()
+        )
+ 
+        self._ui_button("EStopUnlatch", "E-stop Unlatch").clicked.connect(
+            lambda: self.backend.estop_unlatch()
         )
 
         self.state = "Stop"
@@ -505,6 +560,29 @@ class OperatorWindow(QMainWindow):
         self.RPM_meter.setMinimumSize(180, 60)
         self.RPM_meter.setValue(3000)
         layout.addWidget(self.RPM_meter)
+
+    def _ui_button(self, name, text):
+        btn = getattr(self.ui, name, None)
+        if btn is not None:
+            return btn
+        anchor = self.ui.SoftwareStop
+        parent = anchor.parentWidget()
+        btn = QPushButton(text, parent)
+        btn.setObjectName(name)
+        if parent is not None and parent.layout() is not None:
+            parent.layout().addWidget(btn)
+        else:
+            extra = sum(1 for n in ("ClearInterlock", "EStopUnlatch") if getattr(self.ui, n, None) is not None)
+            btn.setGeometry(
+                anchor.x(),
+                anchor.y() + (anchor.height() + 6) * (extra + 1),
+                anchor.width(),
+                anchor.height(),
+            )
+        btn.show()
+        setattr(self.ui, name, btn)
+        return btn
+ 
 
     def append_log(self, msg):
         try:
