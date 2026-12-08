@@ -106,6 +106,7 @@ class OperatorBackend:
 
         self._io_lock = threading.Lock()
         {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+        self._io_armed_at = None
         self._io_tripped = None
         self._io_generation = 0
 
@@ -296,7 +297,6 @@ class OperatorBackend:
             self._io_generation += 1
             self._io_armed_at = time.monotonic()
             {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
-            self._io_tripped = None
 
     def io_stale_sensors(self):
         """Return {sensor_id: age_s} for Critical sensors past IO_TIMEOUT_S.
@@ -599,6 +599,118 @@ class OperatorWindow(QMainWindow):
         self.RPM_meter.setMinimumSize(180, 60)
         self.RPM_meter.setValue(30)
         layout.addWidget(self.RPM_meter)
+
+    ##Voltage 480V Meter
+        self.voltage1_meter = RectangularMeter(None, "Voltage 480V", min_value=350, max_value=550, low_alarm=400, high_alarm=530, low_warn=440, high_warn=510)
+        layout = self.ui.Voltage1.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.Voltage1)
+            self.ui.Voltage1.setLayout(layout)
+        self.voltage1_meter.setMinimumSize(180, 60)
+        self.voltage1_meter.setValue(475)
+        layout.addWidget(self.voltage1_meter)
+ 
+        ##Current 480V Meter
+        self.current3_meter = RectangularMeter(None, "Current 480V", min_value=0, max_value=130, high_alarm=110, high_warn=100)
+        layout = self.ui.Current3.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.Current3)
+            self.ui.Current3.setLayout(layout)
+        self.current3_meter.setMinimumSize(180, 60)
+        self.current3_meter.setValue(50)
+        layout.addWidget(self.current3_meter)
+ 
+        ##VFD Cap Bank (V) Meter
+        self.voltage2_meter = RectangularMeter(None, "VFD Cap Bank (V)", min_value=0, max_value=700, low_alarm=0, low_warn=50)
+        layout = self.ui.Voltage2.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.Voltage2)
+            self.ui.Voltage2.setLayout(layout)
+        self.voltage2_meter.setMinimumSize(180, 60)
+        self.voltage2_meter.setValue(350)
+        layout.addWidget(self.voltage2_meter)
+ 
+        ##Supply Temp 22kW Meter
+        self.supply_temp1_meter = RectangularMeter(None, "Supply Temp 22kW", min_value=0, max_value=120, high_alarm=100, high_warn=90)
+        layout = self.ui.SupplyTemp1.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.SupplyTemp1)
+            self.ui.SupplyTemp1.setLayout(layout)
+        self.supply_temp1_meter.setMinimumSize(180, 60)
+        self.supply_temp1_meter.setValue(45)
+        layout.addWidget(self.supply_temp1_meter)
+ 
+        ##Supply Temp 0.4kW Meter
+        self.supply_temp2_meter = RectangularMeter(None, "Supply Temp 0.4kW", min_value=0, max_value=120, high_alarm=100, high_warn=90)
+        layout = self.ui.SupplyTemp2.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.SupplyTemp2)
+            self.ui.SupplyTemp2.setLayout(layout)
+        self.supply_temp2_meter.setMinimumSize(180, 60)
+        self.supply_temp2_meter.setValue(45)
+        layout.addWidget(self.supply_temp2_meter)
+ 
+        ##Linear Disp (ft) Meter
+        self.linear_disp_meter = RectangularMeter(None, "Linear Disp (ft)", min_value=0, max_value=120)
+        layout = self.ui.LinearDisp.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.LinearDisp)
+            self.ui.LinearDisp.setLayout(layout)
+        self.linear_disp_meter.setMinimumSize(180, 60)
+        self.linear_disp_meter.setValue(50)
+        layout.addWidget(self.linear_disp_meter)
+ 
+        ##Deviation (°) Meter
+        self.deviation_meter = RectangularMeter(None, "Deviation (°)", min_value=0, max_value=6, high_alarm=5, high_warn=3)
+        layout = self.ui.Deviation.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.Deviation)
+            self.ui.Deviation.setLayout(layout)
+        self.deviation_meter.setMinimumSize(180, 60)
+        self.deviation_meter.setValue(1.5)
+        layout.addWidget(self.deviation_meter)
+ 
+        ##Jack Disp (in) Meter
+        self.jack_disp_meter = RectangularMeter(None, "Jack Disp (in)", min_value=0, max_value=35, low_alarm=0, high_alarm=30, low_warn=2, high_warn=24)
+        layout = self.ui.JackDisp.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.JackDisp)
+            self.ui.JackDisp.setLayout(layout)
+        self.jack_disp_meter.setMinimumSize(180, 60)
+        self.jack_disp_meter.setValue(13)
+        layout.addWidget(self.jack_disp_meter)
+ 
+        ##HPU Inlet (bar) Meter
+        self.hpu_pressure_meter = RectangularMeter(None, "HPU Inlet (bar)", min_value=0, max_value=12, low_alarm=5, high_alarm=10, low_warn=6, high_warn=8)
+        layout = self.ui.HPUPressure.layout()
+        if layout is None:
+            layout = QHBoxLayout(self.ui.HPUPressure)
+            self.ui.HPUPressure.setLayout(layout)
+        self.hpu_pressure_meter.setMinimumSize(180, 60)
+        self.hpu_pressure_meter.setValue(7)
+        layout.addWidget(self.hpu_pressure_meter)
+ 
+    def _ui_button(self, name, text):
+        btn = getattr(self.ui, name, None)
+        if btn is not None:
+            return btn
+        anchor = self.ui.SoftwareStop
+        parent = anchor.parentWidget()
+        btn = QPushButton(text, parent)
+        btn.setObjectName(name)
+        if parent is not None and parent.layout() is not None:
+            parent.layout().addWidget(btn)
+        else:
+            extra = sum(1 for n in ("ClearInterlock", "EStopUnlatch") if getattr(self.ui, n, None) is not None)
+            btn.setGeometry(
+                anchor.x(),
+                anchor.y() + (anchor.height() + 6) * (extra + 1),
+                anchor.width(),
+                anchor.height(),
+            )
+        btn.show()
+        setattr(self.ui, name, btn)
+        return btn
 
     def append_log(self, msg):
         try:
