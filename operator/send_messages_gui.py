@@ -105,7 +105,7 @@ class OperatorBackend:
         self._stop_timers = False
 
         self._io_lock = threading.Lock()
-        {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+        self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
         self._io_armed_at = None
         self._io_tripped = None
         self._io_generation = 0
@@ -296,7 +296,9 @@ class OperatorBackend:
         with self._io_lock:
             self._io_generation += 1
             self._io_armed_at = time.monotonic()
-            {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+            self._io_last_rx = {sid: None for sid in CRITICAL_SENSORS if sid in SENSOR_IDS}
+            self._io_tripped = None
+
 
     def io_stale_sensors(self):
         """Return {sensor_id: age_s} for Critical sensors past IO_TIMEOUT_S.
