@@ -113,8 +113,6 @@ class TestIOTimeoutInterlock(unittest.TestCase):
         self.machine.send(protocol.encode_voltage(1, 450.0))
         self.machine.send(protocol.encode_current(1, 80.0))
         self.machine.send(protocol.encode_voltage(2, 60.0))
-        self.machine.send(protocol.encode_supply_temp(1, 80.0))
-        self.machine.send(protocol.encode_supply_temp(2, 80.0))
         if rpm:
             self.machine.send(protocol.encode_rpm(1, 100.0))
 
