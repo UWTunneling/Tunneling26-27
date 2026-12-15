@@ -19,13 +19,14 @@ import protocol
 
 SENSOR_IDS = (
     "temp_1", "temp_2", "temp_3", "temp_4",
-    "gas_1",
+    # "gas_1",
     "muck_pressure_1", "muck_pressure_2",
     "cooling_temp_1",
     "soil_pressure_2",
-    "current_1", "current_2",
+    # "current_1", "current_2",
     "rpm",
-    "voltage_1", "current_3",
+    "current_1",
+    "voltage_1", "voltage_2",
     "voltage_2",
     "supply_temp_1", "supply_temp_2",
     "linear_disp_1",
@@ -40,12 +41,38 @@ IO_TIMEOUT_POLL_S = 0.5
 CRITICAL_SENSORS = (
     "temp_1", "temp_2", "temp_3", "temp_4",
     "cooling_temp_1",
+    "current_1",
+    "voltage_1", "voltage_2",
+    "supply_temp_1", "supply_temp_2",
     "soil_pressure_2",
     "rpm",
     "hpu_pressure_1",
 )
 
+# low_alarm and high_alarm for the Critical Sensors 
+ALARM_LIMITS = {
+    "temp_1": (0, 100), "temp_2": (0, 100), "temp_3": (0, 100), "temp_4": (0, 100),
+    "cooling_temp_1":  (0, 104),
+    "current_1":       (None, 110),
+    "voltage_1":       (400, 530),
+    "voltage_2":       (0, None),
+    "supply_temp_1":   (None, 100),
+    "supply_temp_2":   (None, 100),
+    "soil_pressure_2": (15, 50),
+    "rpm":             (None, None),
+    "hpu_pressure_1":  (5, 10),
+}
+
 ESTOP_STATE_WORDS = ("estop", "e-stop", "e_stop", "emergency")
+
+def _alarm_breach(sid, value):
+    """Return a description if value is at/past an alarm limit, else None."""
+    lo, hi = ALARM_LIMITS.get(sid, (None, None))
+    if lo is not None and value <= lo:
+        return f"{value:.2f} at/below low alarm {lo}"
+    if hi is not None and value >= hi:
+        return f"{value:.2f} at/above high alarm {hi}"
+    return None
 
 def _sensor_key(msg_type: str, sensor_id: int) -> str | None:
     if msg_type == "temperature":
@@ -239,6 +266,26 @@ class OperatorBackend:
         if sid in self._io_last_rx:
             with self._io_lock:
                 self._io_last_rx[sid] = time.monotonic()
+
+        # interlocks if critical sensor is outside of alarm thresholds
+        if sid in CRITICAL_SENSORS and sid in ALARM_LIMITS and self.sock:
+            lo, hi = ALARM_LIMITS[sid]
+            breach = None
+            if lo is not None and value <= lo:
+                breach = f"{value:.2f} at/below low alarm {lo}"
+            elif hi is not None and value >= hi:
+                breach = f"{value:.2f} at/above high alarm {hi}"
+
+            if breach:
+                # same as io_trip() mechanism, just put it here for different log message
+                with self._io_lock:
+                    first = self._io_tripped is None
+                    if first:
+                        self._io_tripped = (sid, breach)
+                if first:
+                    self.on_log(f"ALARM INTERLOCK: {sid} {breach} — stopping.")
+                    self._restart_locked = True
+                    self.software_stop()
 
         self.on_sensor_update(sid, value)
 
@@ -522,15 +569,15 @@ class OperatorWindow(QMainWindow):
         self.temp4_meter.setValue(42.5)
         layout.addWidget(self.temp4_meter)
 
-        ##Gas (%LEL) Meter
-        self.gas_meter = RectangularMeter(None, "Gas (%LEL)", min_value=0, max_value=30, high_alarm=25, high_warn=10)
-        layout = self.ui.Gas.layout()
-        if layout is None:
-            layout = QHBoxLayout(self.ui.Gas)
-            self.ui.Gas.setLayout(layout)
-        self.gas_meter.setMinimumSize(180, 60)
-        self.gas_meter.setValue(5)
-        layout.addWidget(self.gas_meter)
+        # ##Gas (%LEL) Meter
+        # self.gas_meter = RectangularMeter(None, "Gas (%LEL)", min_value=0, max_value=30, high_alarm=25, high_warn=10)
+        # layout = self.ui.Gas.layout()
+        # if layout is None:
+            # layout = QHBoxLayout(self.ui.Gas)
+            # self.ui.Gas.setLayout(layout)
+        # self.gas_meter.setMinimumSize(180, 60)
+        # self.gas_meter.setValue(5)
+        # layout.addWidget(self.gas_meter)
 
         ##Muck Pressure 1 (PSI) Meter
         self.muck_pressure1_meter = RectangularMeter(None, "Muck Pressure 1 (PSI)", min_value=-1, max_value=8, low_alarm=-0.5, high_alarm=6, low_warn=0.5, high_warn=4)
@@ -563,7 +610,7 @@ class OperatorWindow(QMainWindow):
         layout.addWidget(self.cooling_temp_meter)
 
         ##Soil Pressure 2 (PSI) Meter
-        self.soil_pressure2_meter = RectangularMeter(None, "Soil Pressure 2 (PSI)", min_value=0, max_value=60, low_alarm=15, high_alarm=50, low_warn=20, high_warn=35)
+        self.soil_pressure2_meter = RectangularMeter(None, "Soil Pressure 2 (PSI)", min_value=0, max_value=35, low_alarm=15, high_alarm=29.5, low_warn=20, high_warn=28.5)
         layout = self.ui.SoilPressure2.layout()
         if layout is None:
             layout = QHBoxLayout(self.ui.SoilPressure2)
@@ -572,25 +619,25 @@ class OperatorWindow(QMainWindow):
         self.soil_pressure2_meter.setValue(27.5)
         layout.addWidget(self.soil_pressure2_meter)
 
-        ##Current 1 Meter
-        self.current1_meter = RectangularMeter(None, "Current 1", min_value=0, max_value=60, low_alarm=0, high_alarm=55, low_warn=2, high_warn=38)
-        layout = self.ui.Current1.layout()
-        if layout is None:
-            layout = QHBoxLayout(self.ui.Current1)
-            self.ui.Current1.setLayout(layout)
-        self.current1_meter.setMinimumSize(180, 60)
-        self.current1_meter.setValue(20)
-        layout.addWidget(self.current1_meter)
+        # ##Current 1 Meter
+        # self.current1_meter = RectangularMeter(None, "Current 1", min_value=0, max_value=60, low_alarm=0, high_alarm=55, low_warn=2, high_warn=38)
+        # layout = self.ui.Current1.layout()
+        # if layout is None:
+            # layout = QHBoxLayout(self.ui.Current1)
+            # self.ui.Current1.setLayout(layout)
+        # self.current1_meter.setMinimumSize(180, 60)
+        # self.current1_meter.setValue(20)
+        # layout.addWidget(self.current1_meter)
 
-        ##Current 2 Meter
-        self.current2_meter = RectangularMeter(None, "Current 2", min_value=0, max_value=60, low_alarm=0, high_alarm=55, low_warn=2, high_warn=38)
-        layout = self.ui.Current2.layout()
-        if layout is None:
-            layout = QHBoxLayout(self.ui.Current2)
-            self.ui.Current2.setLayout(layout)
-        self.current2_meter.setMinimumSize(180, 60)
-        self.current2_meter.setValue(20)
-        layout.addWidget(self.current2_meter)
+        # ##Current 2 Meter
+        # self.current2_meter = RectangularMeter(None, "Current 2", min_value=0, max_value=60, low_alarm=0, high_alarm=55, low_warn=2, high_warn=38)
+        # layout = self.ui.Current2.layout()
+        # if layout is None:
+            # layout = QHBoxLayout(self.ui.Current2)
+            # self.ui.Current2.setLayout(layout)
+        # self.current2_meter.setMinimumSize(180, 60)
+        # self.current2_meter.setValue(20)
+        # layout.addWidget(self.current2_meter)
 
         ##RPM Meter
         self.RPM_meter = RectangularMeter(None, "RPM", min_value=0, max_value=80, high_warn=60)
@@ -613,14 +660,14 @@ class OperatorWindow(QMainWindow):
         layout.addWidget(self.voltage1_meter)
  
         ##Current 480V Meter
-        self.current3_meter = RectangularMeter(None, "Current 480V", min_value=0, max_value=130, high_alarm=110, high_warn=100)
-        layout = self.ui.Current3.layout()
+        self.current1_meter = RectangularMeter(None, "Current 480V", min_value=0, max_value=130, high_alarm=110, high_warn=100)
+        layout = self.ui.Current1.layout()
         if layout is None:
-            layout = QHBoxLayout(self.ui.Current3)
-            self.ui.Current3.setLayout(layout)
-        self.current3_meter.setMinimumSize(180, 60)
-        self.current3_meter.setValue(50)
-        layout.addWidget(self.current3_meter)
+            layout = QHBoxLayout(self.ui.Current1)
+            self.ui.Current1.setLayout(layout)
+        self.current1_meter.setMinimumSize(180, 60)
+        self.current1_meter.setValue(50)
+        layout.addWidget(self.current1_meter)
  
         ##VFD Cap Bank (V) Meter
         self.voltage2_meter = RectangularMeter(None, "VFD Cap Bank (V)", min_value=0, max_value=700, low_alarm=0, low_warn=50)
@@ -726,16 +773,16 @@ class OperatorWindow(QMainWindow):
             "temp_2": self.temp2_meter,
             "temp_3": self.temp3_meter,
             "temp_4": self.temp4_meter,
-            "gas_1": self.gas_meter,
+            # "gas_1": self.gas_meter,
             "muck_pressure_1": self.muck_pressure1_meter,
             "muck_pressure_2": self.muck_pressure2_meter,
             "cooling_temp_1": self.cooling_temp_meter,
             "soil_pressure_2": self.soil_pressure2_meter,
-            "current_1": self.current1_meter,
-            "current_2": self.current2_meter,
+            # "current_1": self.current1_meter,
+            # "current_2": self.current2_meter,
             "rpm": self.RPM_meter,
             "voltage_1": self.voltage1_meter,
-            "current_3": self.current3_meter,
+            "current_1": self.current1_meter,
             "voltage_2": self.voltage2_meter,
             "supply_temp_1": self.supply_temp1_meter,
             "supply_temp_2": self.supply_temp2_meter,
