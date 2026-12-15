@@ -62,15 +62,6 @@ ALARM_LIMITS = {
 
 ESTOP_STATE_WORDS = ("estop", "e-stop", "e_stop", "emergency")
 
-def _alarm_breach(sid, value):
-    """Return a description if value is at/past an alarm limit, else None."""
-    lo, hi = ALARM_LIMITS.get(sid, (None, None))
-    if lo is not None and value <= lo:
-        return f"{value:.2f} at/below low alarm {lo}"
-    if hi is not None and value >= hi:
-        return f"{value:.2f} at/above high alarm {hi}"
-    return None
-
 def _sensor_key(msg_type: str, sensor_id: int) -> str | None:
     if msg_type == "temperature":
         return f"temp_{sensor_id}"
