@@ -6,8 +6,10 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>780</width>
-    <height>600</height>
+    <!-- <width>780</width> -->
+    <!-- <height>600</height> -->
+    <width>980</width>
+    <height>525</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -24,7 +26,7 @@ color: #222222;
     <rect>
      <x>10</x>
      <y>10</y>
-     <width>581</width>
+     <width>960</width>
      <height>41</height>
     </rect>
    </property>
@@ -40,7 +42,7 @@ border-radius: 8px;
      <rect>
       <x>10</x>
       <y>-10</y>
-      <width>571</width>
+      <width>940</width>
       <height>61</height>
      </rect>
     </property>
@@ -126,7 +128,7 @@ padding: 8px;
     <rect>
      <x>10</x>
      <y>60</y>
-     <width>581</width>
+     <width>960</width>
      <height>80</height>
     </rect>
    </property>
@@ -149,7 +151,7 @@ padding: 8px;
      <rect>
       <x>0</x>
       <y>0</y>
-      <width>581</width>
+      <width>960</width>
       <height>80</height>
      </rect>
     </property>
@@ -263,8 +265,10 @@ padding: 8px;
     <rect>
      <x>10</x>
      <y>150</y>
-     <width>760</width>
-     <height>440</height>
+     <!-- <width>760</width> -->
+     <!-- <height>440</height> -->
+     <width>960</width>
+     <height>365</height>
     </rect>
    </property>
    <layout class="QVBoxLayout" name="GeneralFrame">
@@ -286,9 +290,9 @@ padding: 8px;
     </item>
     <item>
      <layout class="QHBoxLayout" name="PressureGraphs">
-      <item>
+      <!-- <item>
        <widget class="QWidget" name="Gas" native="true"/>
-      </item>
+      </item> -->
       <item>
        <widget class="QWidget" name="MuckPressure1" native="true"/>
       </item>
@@ -298,44 +302,40 @@ padding: 8px;
       <item>
        <widget class="QWidget" name="SoilPressure2" native="true"/>
       </item>
+      <item>
+       <widget class="QWidget" name="CoolingTemp" native="true"/>
+      </item>
      </layout>
     </item>
     <item>
      <layout class="QHBoxLayout" name="CurrentGraphs">
+      <!-- <item>
+       <widget class="QWidget" name="Current1" native="true"/>
+      </item> -->
+      <!-- <item>
+       <widget class="QWidget" name="Current2" native="true"/>
+      </item> -->
       <item>
        <widget class="QWidget" name="Current1" native="true"/>
       </item>
       <item>
-       <widget class="QWidget" name="Current2" native="true"/>
-      </item>
-      <item>
-       <widget class="QWidget" name="Current3" native="true"/>
-      </item>
-      <item>
        <widget class="QWidget" name="RPM" native="true"/>
       </item>
-     </layout>
-    </item>
-    <item>
-     <layout class="QHBoxLayout" name="PowerGraphs">
       <item>
        <widget class="QWidget" name="Voltage1" native="true"/>
       </item>
       <item>
        <widget class="QWidget" name="Voltage2" native="true"/>
       </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="PowerGraphs">
       <item>
        <widget class="QWidget" name="SupplyTemp1" native="true"/>
       </item>
       <item>
        <widget class="QWidget" name="SupplyTemp2" native="true"/>
-      </item>
-     </layout>
-    </item>
-    <item>
-     <layout class="QHBoxLayout" name="MotionGraphs">
-      <item>
-       <widget class="QWidget" name="CoolingTemp" native="true"/>
       </item>
       <item>
        <widget class="QWidget" name="LinearDisp" native="true"/>
@@ -343,13 +343,13 @@ padding: 8px;
       <item>
        <widget class="QWidget" name="Deviation" native="true"/>
       </item>
-      <item>
-       <widget class="QWidget" name="JackDisp" native="true"/>
-      </item>
      </layout>
     </item>
     <item>
      <layout class="QHBoxLayout" name="HPUandLog">
+      <item>
+       <widget class="QWidget" name="JackDisp" native="true"/>
+      </item>
       <item>
        <widget class="QWidget" name="HPUPressure" native="true"/>
       </item>

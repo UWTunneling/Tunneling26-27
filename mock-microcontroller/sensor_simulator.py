@@ -92,7 +92,7 @@ DEFAULT_CONFIGS: dict[str, SensorConfig] = {
     "temp_3":          _cfg(5.0,    80.0,  step_size=0.04, noise_frac=0.010),
     "temp_4":          _cfg(5.0,    80.0,  step_size=0.04, noise_frac=0.010),
     # Gas MQ-2 (% LEL): high warn 10
-    "gas_1":           _cfg(0.0,    10.0,  step_size=0.05, noise_frac=0.010),
+    # "gas_1":           _cfg(0.0,    10.0,  step_size=0.05, noise_frac=0.010),
     # Muck pressure 1-2 (PSI): warn 0.5 / 4
     "muck_pressure_1": _cfg(0.5,     4.0,  step_size=0.05, noise_frac=0.010),
     "muck_pressure_2": _cfg(0.5,     4.0,  step_size=0.05, noise_frac=0.010),
@@ -101,14 +101,14 @@ DEFAULT_CONFIGS: dict[str, SensorConfig] = {
     # Soil treatment pressure 2 (PSI): warn 20 / 35
     "soil_pressure_2": _cfg(20.0,   35.0,  step_size=0.05, noise_frac=0.010),
     # Current 1-2 (A): warn 2 / 38
-    "current_1":       _cfg(2.0,    38.0,  step_size=0.05, noise_frac=0.010),
-    "current_2":       _cfg(2.0,    38.0,  step_size=0.05, noise_frac=0.010),
+    # "current_1":       _cfg(2.0,    38.0,  step_size=0.05, noise_frac=0.010),
+    # "current_2":       _cfg(2.0,    38.0,  step_size=0.05, noise_frac=0.010),
     # RPM: high warn 60
     "rpm":             _cfg(0.0,    60.0,  step_size=0.06, noise_frac=0.008),
     # Voltage (480 V input): tight noise, fast reversion — warn 440 / 510
     "voltage_1":       _cfg(440.0, 510.0,  step_size=0.10, noise_frac=0.004),
     # Current (480 V input) (A): high warn 100
-    "current_3":       _cfg(0.0,   100.0,  step_size=0.05, noise_frac=0.010),
+    "current_1":       _cfg(0.0,   100.0,  step_size=0.05, noise_frac=0.010),
     # Voltage (VFD capacitor bank): low warn 50, no upper limit — placeholder upper
     "voltage_2":       _cfg(50.0,  650.0,  step_size=0.10, noise_frac=0.004),
     # Supply temp 22 kW / 0.4 kW drive (°C): high warn 90
@@ -126,13 +126,13 @@ DEFAULT_CONFIGS: dict[str, SensorConfig] = {
 
 SENSOR_IDS: tuple[str, ...] = (
     "temp_1", "temp_2", "temp_3", "temp_4",
-    "gas_1",
+    # "gas_1",
     "muck_pressure_1", "muck_pressure_2",
     "cooling_temp_1",
     "soil_pressure_2",
-    "current_1", "current_2",
+    # "current_1", "current_2",
     "rpm",
-    "voltage_1", "current_3",
+    "voltage_1", "current_1",
     "voltage_2",
     "supply_temp_1", "supply_temp_2",
     "linear_disp_1",
