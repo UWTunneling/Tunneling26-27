@@ -255,25 +255,7 @@ class OperatorBackend:
             with self._io_lock:
                 self._io_last_rx[sid] = time.monotonic()
 
-        # interlocks if critical sensor is outside of alarm thresholds
-        if sid in CRITICAL_SENSORS and sid in ALARM_LIMITS and self.sock:
-            lo, hi = ALARM_LIMITS[sid]
-            breach = None
-            if lo is not None and value <= lo:
-                breach = f"{value:.2f} at/below low alarm {lo}"
-            elif hi is not None and value >= hi:
-                breach = f"{value:.2f} at/above high alarm {hi}"
-
-            if breach:
-                # same as io_trip() mechanism, just put it here for different log message
-                with self._io_lock:
-                    first = self._io_tripped is None
-                    if first:
-                        self._io_tripped = (sid, breach)
-                if first:
-                    self.on_log(f"ALARM INTERLOCK: {sid} {breach} — stopping.")
-                    self._restart_locked = True
-                    self.software_stop()
+        self._check_alarm_interlock(sid, value)
 
         self.on_sensor_update(sid, value)
 
@@ -369,6 +351,29 @@ class OperatorBackend:
         extra = f" (also stale: {', '.join(others)})" if others else ""
         self.on_log(f"IO TIMEOUT INTERLOCK: {sid} — {age_txt}{extra} — stopping.")
 
+        self._restart_locked = True
+        self.software_stop()
+
+    def _check_alarm_interlock(self, sid, value):
+        """Latch the interlock and stop if a Critical sensor is outside its alarm limits."""
+        if sid not in CRITICAL_SENSORS or sid not in ALARM_LIMITS or not self.sock:
+            return
+
+        lo, hi = ALARM_LIMITS[sid]
+        if lo is not None and value <= lo:
+            breach = f"{value:.2f} at/below low alarm {lo}"
+        elif hi is not None and value >= hi:
+            breach = f"{value:.2f} at/above high alarm {hi}"
+        else:
+            return
+
+        # same mechanism as _io_trip(), separate for a different log message
+        with self._io_lock:
+            if self._io_tripped is not None:
+                return
+            self._io_tripped = (sid, breach)
+
+        self.on_log(f"ALARM INTERLOCK: {sid} {breach} — stopping.")
         self._restart_locked = True
         self.software_stop()
 
